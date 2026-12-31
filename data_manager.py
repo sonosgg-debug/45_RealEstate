@@ -137,27 +137,10 @@ def parse_kb_excel(file_path):
     return df_kb_clean
 
 def _ensure_krx_credentials():
-    """Load KRX credentials from environment or 00 API Key directory if needed"""
-    if os.environ.get('KRX_ID') and os.environ.get('KRX_PW'):
-        return True
-    candidate_paths = [
-        os.path.join(BASE_DIR, ".env"),
-        os.path.join(os.path.dirname(BASE_DIR), "00 API Key", "KRX ID&PW.txt")
-    ]
-    for p in candidate_paths:
-        if os.path.exists(p):
-            try:
-                with open(p, "r", encoding="utf-8") as f:
-                    for line in f:
-                        if "ID :" in line or "ID:" in line:
-                            os.environ['KRX_ID'] = line.split(":")[-1].strip()
-                        elif "PW :" in line or "PW:" in line:
-                            os.environ['KRX_PW'] = line.split(":")[-1].strip()
-                if os.environ.get('KRX_ID') and os.environ.get('KRX_PW'):
-                    return True
-            except Exception:
-                pass
-    return False
+    """KRX 비로그인 기본 모드 (2026.12.25 KRX 통계 화면 비로그인 개방 반영)"""
+    os.environ.pop('KRX_ID', None)
+    os.environ.pop('KRX_PW', None)
+    return True
 
 def update_stock_cache():
     """
