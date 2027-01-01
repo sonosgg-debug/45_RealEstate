@@ -366,11 +366,12 @@ def apply_quick_select(choice, anchor_end=None):
     st.session_state['cal_start'] = start_d
     st.session_state['cal_end'] = end_d
 
-# Detect if new data expanded max_dt, and automatically update cal_end and cal_start
+# Detect if new data expanded max_dt or an explicit sync was requested,
+# and update cal_start / cal_end BEFORE st.date_input widgets are instantiated.
 prev_max_dt = st.session_state.get('prev_max_dt')
-if prev_max_dt is None or prev_max_dt != max_dt:
+force_date_sync = st.session_state.pop('force_date_sync', False)
+if force_date_sync or prev_max_dt is None or prev_max_dt != max_dt:
     st.session_state['prev_max_dt'] = max_dt
-    st.session_state['cal_end'] = max_dt
     curr_q = st.session_state.get('quick_select', '10Y')
     apply_quick_select(curr_q, anchor_end=max_dt)
 
@@ -380,6 +381,16 @@ if 'quick_select' not in st.session_state:
 if 'cal_start' not in st.session_state:
     st.session_state['cal_start'] = datetime.date(max_dt.year - 10, max_dt.month, 1)
 if 'cal_end' not in st.session_state:
+    st.session_state['cal_end'] = max_dt
+
+# Clamp date widget values safely within [min_dt, max_dt] before instantiation
+if st.session_state['cal_start'] < min_dt:
+    st.session_state['cal_start'] = min_dt
+elif st.session_state['cal_start'] > max_dt:
+    st.session_state['cal_start'] = max_dt
+if st.session_state['cal_end'] < min_dt:
+    st.session_state['cal_end'] = min_dt
+elif st.session_state['cal_end'] > max_dt:
     st.session_state['cal_end'] = max_dt
 
 # 4. Sidebar Controls
@@ -456,11 +467,8 @@ with st.sidebar:
                 st.session_state.df_combined = df_updated
                 st.session_state.meta = meta_updated
                 new_max = df_updated["강남11개구"].dropna().index[-1].to_pydatetime().date()
-                st.session_state['prev_max_dt'] = new_max
-                st.session_state['cal_end'] = new_max
-                curr_q = st.session_state.get('quick_select', '10Y')
-                apply_quick_select(curr_q, anchor_end=new_max)
-                st.success(f"데이터 갱신 완료! ({new_max.strftime('%Y년 %m월')} 최신 지표 반영)")
+                st.session_state['force_date_sync'] = True
+                st.session_state['flash_success'] = f"데이터 갱신 완료! ({new_max.strftime('%Y년 %m월')} 최신 지표 반영)"
                 st.rerun()
             else:
                 st.error(meta_updated.get("error", "업데이트 실패"))
@@ -477,11 +485,13 @@ with st.sidebar:
                     st.session_state.df_combined = df_updated
                     st.session_state.meta = meta_updated
                     new_max = df_updated["강남11개구"].dropna().index[-1].to_pydatetime().date()
-                    st.session_state['prev_max_dt'] = new_max
-                    st.session_state['cal_end'] = new_max
-                    curr_q = st.session_state.get('quick_select', '10Y')
-                    apply_quick_select(curr_q, anchor_end=new_max)
+                    st.session_state['force_date_sync'] = True
+                    st.session_state['flash_success'] = f"새 파일 반영 완료! ({new_max.strftime('%Y년 %m월')} 최신 지표 반영)"
         st.rerun()
+
+    flash_msg = st.session_state.pop('flash_success', None)
+    if flash_msg:
+        st.success(flash_msg)
 
     st.markdown("<hr style='border: 0; height: 1px; background-color: #334155; margin: 16px 0;'>", unsafe_allow_html=True)
     
@@ -508,8 +518,9 @@ with st.sidebar:
     st.markdown("<p style='font-size: 0.85rem; font-weight: 700; color: #94a3b8; margin-bottom: 4px;'>📤 새 파일 업로드</p>", unsafe_allow_html=True)
     uploaded = st.file_uploader("새 파일 드롭", type=["xlsx", "xls"], label_visibility="collapsed", key="kb_uploader")
     if uploaded is not None:
+        upload_token = getattr(uploaded, 'file_id', f"{uploaded.name}_{uploaded.size}")
         last_processed = st.session_state.get('last_uploaded_processed')
-        if last_processed != uploaded.name:
+        if last_processed != upload_token:
             with st.spinner(f"'{uploaded.name}' 저장 및 데이터 갱신 중..."):
                 res = data_manager.save_uploaded_kb_file(uploaded)
                 if isinstance(res, tuple) and len(res) == 4:
@@ -519,15 +530,11 @@ with st.sidebar:
                     df_up, meta_up = data_manager.load_combined_data(force_update=True)
                     
                 if ok and df_up is not None:
-                    st.session_state.last_uploaded_processed = uploaded.name
+                    st.session_state.last_uploaded_processed = upload_token
                     st.session_state.df_combined = df_up
                     st.session_state.meta = meta_up
-                    new_max = df_up["강남11개구"].dropna().index[-1].to_pydatetime().date()
-                    st.session_state['prev_max_dt'] = new_max
-                    st.session_state['cal_end'] = new_max
-                    curr_q = st.session_state.get('quick_select', '10Y')
-                    apply_quick_select(curr_q, anchor_end=new_max)
-                    st.success(msg)
+                    st.session_state['force_date_sync'] = True
+                    st.session_state['flash_success'] = msg
                     st.rerun()
                 else:
                     st.error(msg)

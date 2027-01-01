@@ -1,9 +1,9 @@
 {
-  "kb_file_name": "월간 아파트 매매가격지수_20260930.xlsx",
-  "kb_file_mtime": "2026-09-30 09:00:57",
+  "kb_file_name": "월간 아파트 매매가격지수_20270101.xlsx",
+  "kb_file_mtime": "2027-01-01 15:02:47",
   "start_date": "1986-01",
-  "end_date": "2026-09",
-  "latest_real_estate": "2026-09",
-  "total_months": 489,
+  "end_date": "2026-12",
+  "latest_real_estate": "2026-12",
+  "total_months": 492,
   "from_cache": false
 }
